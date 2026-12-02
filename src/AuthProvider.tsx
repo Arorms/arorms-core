@@ -1,7 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { User } from 'oidc-client-ts'
-import { getConfig } from './config.ts'
-import { getUserManager, needsRefresh, refreshSession } from './auth.ts'
+import { clearSessionAndRedirectToLogin, getUserManager, needsRefresh, refreshSession } from './auth.ts'
 import { setAuthToken, tokenRefreshedEvent, unauthorizedEvent } from './apiClient.ts'
 
 export interface AuthValue {
@@ -58,8 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     const onUnauthorized = () => {
       applyUser(null)
-      const loginPath = getConfig().routes.login
-      if (window.location.pathname !== loginPath) window.location.assign(loginPath)
+      // The event can fire while a refreshable session is still in storage; remove it so the
+      // login page cannot restore the rejected identity and bounce the user back again.
+      void clearSessionAndRedirectToLogin()
     }
     window.addEventListener(tokenRefreshedEvent(), onRefreshed)
     window.addEventListener(unauthorizedEvent(), onUnauthorized)

@@ -66,6 +66,22 @@ export function needsRefresh(user: User | null): boolean {
   return user.expires_at - Date.now() / 1000 < EXPIRING_SKEW_SECONDS
 }
 
+/**
+ * Drop the persisted OIDC session, then send the browser to the login route.
+ *
+ * `unauthorized` also fires when Keycloak can still renew but the backend rejects the renewed
+ * token. Clearing React state alone leaves that session in localStorage, so the login page would
+ * read it back and bounce the user to the protected route again.
+ */
+export async function clearSessionAndRedirectToLogin(): Promise<void> {
+  try {
+    await getUserManager().removeUser()
+  } finally {
+    const loginPath = getConfig().routes.login
+    if (window.location.pathname !== loginPath) window.location.assign(loginPath)
+  }
+}
+
 export type RefreshOutcome =
   /** A fresh access token is stored and ready to use. */
   | { status: 'refreshed'; user: User }
